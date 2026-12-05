@@ -161,6 +161,7 @@ dialog p{margin:0 0 10px}
             <option value="trans">Transgression wins (rapid rise, low supply)</option>
             <option value="normal">Normal regression (high supply)</option>
             <option value="tilt">Tectonic tilt only (no eustasy)</option>
+            <option value="hst">Highstand-dominated (boxy curve, quick fall)</option>
           </select>
         </div>
         <div class="runbar">
@@ -185,6 +186,7 @@ dialog p{margin:0 0 10px}
           <div id="g-cycles">
           <p class="hintline">Cycle orders are compressed in time for teaching.</p>
           <div class="sub-head">Short cycle (3rd-order-like)</div><div id="g-sea"></div>
+          <p class="hintline">Boxiness 0 is a smooth sine; higher values give long flat highstands and lowstands joined by quick rises and falls. Time spent rising is the share of each cycle from lowstand to highstand: 50% is symmetric, low values give a quick rise and slow fall (like ice ages), high values a slow rise and quick fall.</p>
           <details class="sub" id="d-sea2"><summary>Medium cycle (2nd-order-like)</summary><div id="g-sea2"></div></details>
           <details class="sub" id="d-sea3"><summary>Long cycle (1st-order-like)</summary><div id="g-sea3"></div></details>
           </div>
@@ -276,7 +278,7 @@ dialog p{margin:0 0 10px}
         <details>
           <summary>How the model works</summary>
           <p>The model is a 2D dip section: sediment enters at the landward (left) edge and is redistributed by diffusion that is fast on the coastal plain and at the shoreface, then decays with water depth offshore, which builds prograding clinoforms. Random flood pulses bring more, and sandier, sediment for a while. Together, eustasy and subsidence give relative sea level at the shoreline. Eustasy is either the sum of the sine cycles you set, or a real reconstruction of global sea level over the last 3.6 million years (Berends et al., 2021).</p>
-          <p>Eustasy is the sum of a long-term trend and up to three sine cycles (short, medium and long), loosely like 3rd-, 2nd- and 1st-order cycles but compressed in time for teaching. The basin is 300 km long and the section view zooms to where the sediment is (tick <em>Show whole basin</em> to see all of it). The far edge is open: the thin mud film that creeps along the deep basin floor passes out of the model instead of piling against a wall, and the status line reports how much left. The initial shoreline sets where sea level meets the sloping basement at the start of the run. Subsidence is zero landward of the hinge and increases linearly seaward of it; the slider sets the rate at 150 km, and the rate keeps increasing beyond that.</p>
+          <p>Eustasy is the sum of a long-term trend and up to three sine cycles (short, medium and long), loosely like 3rd-, 2nd- and 1st-order cycles but compressed in time for teaching. The short cycle's shape can be changed: <em>Boxiness</em> flattens its highs and lows into stillstands, and <em>Time spent rising</em> makes the rise faster or slower than the fall. The shape decides how long each systems tract lasts: a smooth sine falls for half of every cycle, so the FSST gets about half the time, while a boxy curve with a quick fall gives the HST and LST more time and the FSST less. The basin is 300 km long and the section view zooms to where the sediment is (tick <em>Show whole basin</em> to see all of it). The far edge is open: the thin mud film that creeps along the deep basin floor passes out of the model instead of piling against a wall, and the status line reports how much left. The initial shoreline sets where sea level meets the sloping basement at the start of the run. Subsidence is zero landward of the hinge and increases linearly seaward of it; the slider sets the rate at 150 km, and the rate keeps increasing beyond that.</p>
           <p>While relative sea level falls, rivers erode the coastal plain more efficiently, standing in for flow confined to incised valleys. The <em>Fall-stage river erosion</em> control sets how much stronger (1× turns it off). Stronger erosion truncates more of the older topsets beneath the sequence boundary and delivers more sediment to the falling-stage shoreline.</p>
           <p>Waves rework the shoreface. Between the shoreline and the depth set by <em>Wave base</em>, marine transport pushes the bed toward an equilibrium shoreface profile that deepens seaward at the <em>Shoreface gradient</em>, instead of toward a flat bed. When rising sea level drowns the gentle coastal plain, it is too shallow for that profile and waves cut it down, carrying fines offshore faster than sand. That erosion sweeps landward with the shoreline and forms the wave ravinement surface (WRS), drawn for each transgression where waves removed at least 0.3 m. At a stillstand the shoreface sits at equilibrium and waves erode little. Set Wave base to 0 to turn this off.</p>
           <p>Systems tracts follow the four-tract scheme, from relative sea level and shoreline movement: falling RSL is the FSST; rising RSL with a landward-moving shoreline is the TST; rising RSL with a seaward-moving shoreline is the LST after a fall or the HST after a transgression. Surfaces are placed at the transitions: BSFR at the onset of fall, SB at its end, TS at maximum regression and MFS at maximum transgression. An LST forms only if supply outpaces the early rise. If it cannot, the shoreline retreats as soon as sea level turns, there is no LST, and the TS sits directly on the SB. That is a valid outcome, not an error.</p>
@@ -311,6 +313,8 @@ const CTL = [
   {g:'g-sea',id:'amp',label:'Amplitude',key:'seaLevelAmplitude',min:0,max:30,step:1,unit:'m',to:v=>v,from:v=>v},
   {g:'g-sea',id:'period',label:'Period',key:'seaLevelPeriod',min:5,max:200,step:5,unit:'ka',to:v=>v*1000,from:v=>v/1000},
   {g:'g-sea4',id:'trend',label:'Long-term trend',key:'seaLevelTrend',min:-0.3,max:0.3,step:0.01,unit:'m/kyr',to:v=>v,from:v=>v},
+  {g:'g-sea',id:'boxy',label:'Boxiness',key:'seaLevelBoxiness',min:0,max:5,step:0.5,unit:'',to:v=>v,from:v=>v},
+  {g:'g-sea',id:'rise',label:'Time spent rising',key:'seaLevelRiseFraction',min:10,max:90,step:5,unit:'%',to:v=>v/100,from:v=>v*100},
   {g:'g-sea',id:'phase',label:'Starting phase',key:'seaLevelPhase',min:0,max:360,step:5,unit:'°',to:v=>v*Math.PI/180,from:v=>v*180/Math.PI},
   {g:'g-sea2',id:'amp2',label:'Amplitude',key:'seaLevelAmplitude2',min:0,max:30,step:1,unit:'m',to:v=>v,from:v=>v},
   {g:'g-sea2',id:'period2',label:'Period',key:'seaLevelPeriod2',min:20,max:1000,step:10,unit:'ka',to:v=>v*1000,from:v=>v/1000},
@@ -413,7 +417,8 @@ const PRESETS = {
   'trans':{trend:0.25,amp:4,supply:6},
   'normal':{amp:3,period:200,trend:0.1,supply:30,subs:0.05},
   'ref':{dur:600,amp:15,period:120,amp2:8,period2:400,phase2:180,amp3:25,period3:1200,phase3:0,supply:20,subs:0.3},
-  'tilt':{amp:0,trend:0,subs:0.3,hinge:40}
+  'tilt':{amp:0,trend:0,subs:0.3,hinge:40},
+  'hst':{amp:4,boxy:2,rise:80,subs:0.5,supply:40}
 };
 function applyPreset(name){setSource('sine');applyUI(Object.assign(defaultsUI(),PRESETS[name]||{}));}
 

@@ -23,8 +23,10 @@ This is a browser-based teaching model for GY 306 W Sedimentology & Stratigraphy
 | `tests/ratescale.test.js` | Node tests for the rate calculation and colour scale (13 tests) |
 | `tests/gifwriter.test.js` | Node tests for the GIF encoder, including an LZW round trip (8 tests) |
 | `tests/sealevel.test.js` | Node tests for the sea-level record and a record-forced run (5 tests) |
+| `tests/shapes.test.js` | Node tests for the short-cycle shape (boxiness, time spent rising) and the "Highstand-dominated" preset (6 tests) |
 | `tests/ui_smoke.py` | Playwright browser smoke test (15 checks) |
 | `tools/presets/` | Parameter-search scripts used to tune the presets |
+| `tools/shapes/` | `tractvol.js` (preserved volume and time by systems tract; also used by the tests) and the search used to tune the "Highstand-dominated" preset |
 | `docs/NOTES_next_steps.md` | The instructor's plan for future work. Read it before starting larger changes |
 
 ## The model in brief
@@ -33,7 +35,7 @@ This is a browser-based teaching model for GY 306 W Sedimentology & Stratigraphy
 - Depth-dependent nonlinear diffusion with explicit time steps (CFL limited).
 - Sand, silt and clay are moved separately using the bed-surface composition (active layer 0.3 m). Eroded grains keep their size.
 - Fall-stage river incision boosts fluvial diffusivity while relative sea level falls. Wave ravinement adds an equilibrium shoreface slope in the shoreface zone.
-- Eustasy is a start level plus a trend plus three sine cycles. Subsidence is a tilt seaward of a hinge, with the rate given at 150 km.
+- Eustasy is a start level plus a trend plus three sine cycles. The short cycle can be reshaped: `seaLevelBoxiness` (0 = sine, higher = flat stillstands joined by quick switches) and `seaLevelRiseFraction` (share of each cycle spent rising, 0.5 = symmetric). The defaults give exactly the plain sine. Subsidence is a tilt seaward of a hinge, with the rate given at 150 km.
 - The far edge is open. Mass balance is tracked per fraction.
 - Systems tracts (FSST, LST, TST, HST) and surfaces (BSFR, SB, TS, MFS, WRS) are classified automatically. This uses relative sea level at the shoreline and the shoreline trajectory.
 
@@ -42,7 +44,7 @@ This is a browser-based teaching model for GY 306 W Sedimentology & Stratigraphy
 Treat these as requirements. If a change breaks one, stop and tell the instructor instead of loosening the test.
 
 - Mass balance per grain fraction stays below 1e-9 (relative).
-- The presets keep their teaching meaning. "Reference: five sequences" has five sequence boundaries. "Lowstand wedge" keeps the LST basinward, with at most about 5% of it updip. "Transgression" retrogrades. "Normal regression" progrades without a sequence boundary.
+- The presets keep their teaching meaning. "Reference: five sequences" has five sequence boundaries. "Lowstand wedge" keeps the LST basinward, with at most about 5% of it updip. "Transgression" retrogrades. "Normal regression" progrades without a sequence boundary. "Highstand-dominated" keeps the HST as the largest tract by preserved volume, at least twice the FSST.
 - Exercise mode hides every interpretation: surfaces, tract labels, the tract hover readout and the well tract strip.
 - The Wheeler diagram shows only preserved sediment. A 3 kyr step counts as a gap below 0.2 mm/kyr preserved (`MIN_RATE_DEFAULT` in `wheeler.js`).
 - Run time stays at about 5 s or less for the default run, and about 15 s or less for the reference preset, on an ordinary laptop.
