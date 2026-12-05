@@ -52,6 +52,17 @@
     subsidenceMax: 0.1,      // m/kyr at subsidenceRefX (rate keeps increasing linearly beyond)
     subsidenceRefX: 150000,  // m, where the rate equals subsidenceMax
     hingeX: 30000,           // m, no subsidence landward of this
+    // sediment loading (isostasy): off by default. The crust sinks under the sediment pile.
+    //   equilibrium deflection = load x (rhoSed - rhoWater) / (rhoMantle - rhoWater), spread
+    //   over the flexural wavelength of an elastic plate of thickness elasticThickness
+    //   (0 = local Airy isostasy), approached with e-folding time loadResponseTime.
+    //   The new space this makes is filled by water (or later sediment, which loads in turn).
+    sedimentLoading: false,
+    elasticThickness: 0,     // km; 0 = local (Airy) isostasy, 5-50 km = flexure
+    loadResponseTime: 10000, // yr
+    sedimentDensity: 2000,   // kg/m3, bulk water-saturated sediment (~40% porosity)
+    mantleDensity: 3300,     // kg/m3
+    waterDensity: 1025,      // kg/m3
     // sediment supply and transport
     sedimentSupply: 15,      // m^2/yr entering at x=0
     supplyVariability: 0.6,  // 0..1, layer-to-layer flood pulses (makes interbedding)
@@ -216,6 +227,53 @@
     return A * s;
   }
 
+  /* Sediment loading. The load on each column is its sediment thickness (surface minus basement).
+     Each record step: equilibrium deflection wEq = f * (K * L), with f = (rhoSed - rhoWater) /
+     (rhoMantle - rhoWater) and K the line-load response of a continuous elastic plate,
+     exp(-u)(cos u + sin u) with u = |x| / alpha, normalised to sum to 1 (so the total deflection
+     equals the Airy total). elasticThickness 0 gives K = delta, i.e. local Airy isostasy.
+     Within the step the deflection relaxes towards wEq with e-folding time loadResponseTime,
+     lowering basement and surface together (it moves no sediment, so mass balance is unaffected). */
+  function makeLoading(p, N, dx) {
+    const f = (p.sedimentDensity - p.waterDensity) / (p.mantleDensity - p.waterDensity);
+    const Te = Math.max(0, p.elasticThickness || 0) * 1000;       // m
+    let kern = null;                                              // kern[j], j = 0..N-1 (symmetric)
+    if (Te > 0) {
+      const E = 7e10, nu = 0.25, g = 9.81;
+      const D = E * Te * Te * Te / (12 * (1 - nu * nu));
+      const alpha = Math.sqrt(Math.sqrt(4 * D / ((p.mantleDensity - p.waterDensity) * g)));   // ^(1/4); sqrt is exact everywhere
+      const resp = (j) => { const u = j * dx / alpha; return pexp(-u) * (psin(u + Math.PI / 2) + psin(u)); };
+      let total = resp(0);                                        // normalise over an infinite plate
+      for (let j = 1; j * dx < 12 * alpha; j++) total += 2 * resp(j);
+      kern = new Float64Array(N);
+      for (let j = 0; j < N; j++) kern[j] = resp(j) / total;
+    }
+    const tau = Math.max(1, p.loadResponseTime || 1);
+    const w = new Float64Array(N), wEq = new Float64Array(N), L = new Float64Array(N), w0 = new Float64Array(N);
+    const shoreRate = [], byLayer = [];
+    return {
+      w, shoreRate, byLayer,
+      startStep(h, base) {
+        for (let i = 0; i < N; i++) { L[i] = Math.max(0, h[i] - base[i]); w0[i] = w[i]; }
+        if (!kern) { for (let i = 0; i < N; i++) wEq[i] = f * L[i]; return; }
+        for (let i = 0; i < N; i++) {
+          let a = 0;
+          for (let j = 0; j < N; j++) if (L[j] > 0) a += kern[i > j ? i - j : j - i] * L[j];
+          wEq[i] = f * a;
+        }
+      },
+      rateAt(i) { return (wEq[i] - w[i]) / tau; },                // m/yr, positive = sinking
+      relax(dt, base, h) {
+        const a = 1 - pexp(-dt / tau);
+        for (let i = 0; i < N; i++) { const d = (wEq[i] - w[i]) * a; w[i] += d; base[i] -= d; h[i] -= d; }
+      },
+      endStep(iShore, recDt) {
+        shoreRate.push((w[iShore] - w0[iShore]) / recDt);         // m/yr at the shoreline
+        byLayer.push(Float32Array.from(w));
+      },
+    };
+  }
+
   function subsidenceRate(p, x) { // m/yr, positive = down
     if (x <= p.hingeX) return 0;
     const ref = p.subsidenceRefX != null ? p.subsidenceRefX : p.length;
@@ -297,6 +355,9 @@
 
     const hist = { t: [], eustasy: [], shorelineX: [], shorelineZ: [], rslRate: [] };
     let t = 0;
+
+    // sediment loading: wLoad[i] = load-induced deflection so far (m, positive = down)
+    const load = p.sedimentLoading ? makeLoading(p, N, dx) : null;
     const mobF = p.fluvialMobility, dsc = p.marineDepthScale, kdp = p.deepMobility;
     const kMarineMax = p.kMarine + Math.max(kdp[0], kdp[1], kdp[2]);
     // fast path when depth scales are integer fractions of the clay scale
@@ -372,9 +433,12 @@
       let fsi = Math.max(0, p.supplySilt), fc = Math.max(0, 1 - p.supplySand - p.supplySilt);
       const rest = (fsi + fc) > 0 ? (1 - fs) / (fsi + fc) : 0;
       const supJ = [supply * fs, supply * fsi * rest, supply * fc * rest];
+      // sediment loading: equilibrium deflection for the sediment pile at the start of this step
+      if (load) load.startStep(h, base);
       // fall-stage incision: rivers erode harder while relative sea level falls at the shoreline
-      const xsNow = x[shorelineIndex(h, eustasy(p, t))];
-      const fallRate = -((eustasy(p, t + recDt) - eustasy(p, t)) / recDt + subsidenceRate(p, xsNow)) * 1000;
+      const isNow = shorelineIndex(h, eustasy(p, t)), xsNow = x[isNow];
+      const fallRate = -((eustasy(p, t + recDt) - eustasy(p, t)) / recDt + subsidenceRate(p, xsNow)
+        + (load ? load.rateAt(isNow) : 0)) * 1000;
       const target = 1 + (Math.max(1, p.fallIncision) - 1) * Math.min(1, Math.max(0, fallRate / p.fallRateRef));
       boostState = target >= boostState ? target
         : target + (boostState - target) * pexp(-recDt / Math.max(1, p.incisionMemory));
@@ -496,6 +560,7 @@
         }
         // subsidence lowers basement and surface together
         for (let i = 0; i < N; i++) { const d = sub[i] * dt; base[i] -= d; h[i] -= d; }
+        if (load) load.relax(dt, base, h);
         t += dt;
       }
       const sl = eustasy(p, t);
@@ -505,6 +570,7 @@
       hist.shorelineX.push(xsl);
       hist.shorelineZ.push(sl);
       paleoSurface.push(Float32Array.from(h)); // surface as it was at this time
+      if (load) load.endStep(shorelineIndex(h, sl), recDt);
       if (snapshots && ((k + 1) % snapEvery === 0 || k === nRec - 1)) {
         // the section as it is now: per band, its top (height above the basement of this
         // moment) and its sand fraction, including sediment that will be eroded later
@@ -559,7 +625,7 @@
     for (let k = 0; k < nRec; k++) {
       const t0 = k === 0 ? 0 : hist.t[k - 1], t1 = hist.t[k];
       const de = (eustasy(p, t1) - eustasy(p, t0)) / (t1 - t0) * 1000;
-      hist.rslRate.push(de + subsidenceRate(p, hist.shorelineX[k]) * 1000);
+      hist.rslRate.push(de + subsidenceRate(p, hist.shorelineX[k]) * 1000 + (load ? load.shoreRate[k] * 1000 : 0));
     }
 
     const seq = interpret(p, hist, horizons, x, dx, base, { waveCut, cutBottom, surface: h });
@@ -571,6 +637,9 @@
       basement: Float32Array.from(base), surface: Float32Array.from(h),
       seaLevel: eustasy(p, p.duration),
       thickness: thickF, phi, sandFraction, horizons, paleoSurface, subsidence: Float32Array.from(sub),
+      // sediment loading (null when off): final deflection, and deflection at the end of each layer
+      loadDeflection: load ? Float32Array.from(load.w) : null,
+      loadDeflectionByLayer: load ? load.byLayer : null,
       history: hist,
       tracts: seq.tracts, surfaces: seq.surfaces, tractByLayer: seq.tractByLayer,
       massBalance: { massIn, massOut, massStored, error: (massStored + massOut - massIn) / Math.max(1, massIn),

@@ -28,7 +28,7 @@ function classify(r,minRate){
      at single-layer resolution does not dominate. Each bin is classified by what it left:
      preserved sediment, or else its net surface change (deposited-then-removed, eroding, hiatus). */
   var N=r.x.length, K=r.nLayers, st=new Uint8Array(N*K), sand=new Float32Array(N*K), rate=new Float32Array(N*K);
-  var th=r.thickness, sf=r.sandFraction, ps=r.paleoSurface, t=r.history.t, sub=r.subsidence;
+  var th=r.thickness, sf=r.sandFraction, ps=r.paleoSurface, t=r.history.t, sub=r.subsidence, LD=r.loadDeflectionByLayer;
   var dtL=K>1?(t[K-1]-t[0])/(K-1):t[0];
   var bin=Math.max(1, Math.max(Math.round(3000/dtL), Math.round(K/100)));
   for(var k0=0;k0<K;k0+=bin){
@@ -43,6 +43,7 @@ function classify(r,minRate){
       else{
         var before=k0>0?ps[k0-1][i]:(ps[0][i]-th[0][i]);
         var dz=ps[k1][i]-before+sub[i]*dtB;
+        if(LD) dz+=LD[k1][i]-(k0>0?LD[k0-1][i]:0);   // sediment loading also lowered the surface
         s=dz>EPS?2:(dz<-EPS?3:0);
       }
       var rt=pres>0?pres*1000/dtKyr:0;   // preserved rate over the time step, mm/kyr

@@ -162,6 +162,8 @@ dialog p{margin:0 0 10px}
             <option value="normal">Normal regression (high supply)</option>
             <option value="tilt">Tectonic tilt only (no eustasy)</option>
             <option value="hst">Highstand-dominated (boxy curve, quick fall)</option>
+            <option value="loadAiry">Sediment loading: local (Airy) isostasy (Default + loading)</option>
+            <option value="loading">Sediment loading: flexure, 20 km plate (Default + loading)</option>
           </select>
         </div>
         <div class="runbar">
@@ -192,7 +194,20 @@ dialog p{margin:0 0 10px}
           </div>
           <div class="trendgrp" id="g-sea4"></div>
         </fieldset>
-        <fieldset><legend>Basin &amp; subsidence</legend><div id="g-sub"></div></fieldset>
+        <fieldset><legend>Basin &amp; subsidence</legend><div id="g-sub"></div>
+          <div class="ctl" style="grid-template-columns:1fr">
+            <label for="loadMode">Sediment loading</label>
+            <select id="loadMode">
+              <option value="off">Off (subsidence is tectonic only)</option>
+              <option value="airy">On: local (Airy) isostasy</option>
+              <option value="flex">On: flexure of an elastic plate</option>
+            </select>
+          </div>
+          <div id="g-load" hidden></div>
+          <div id="g-flex" hidden><div class="ctl"><label for="c-te">Plate stiffness (elastic thickness)</label><output for="c-te" id="o-te"></output>
+            <input type="range" id="c-te" min="5" max="50" step="1" value="20"></div></div>
+          <p class="hintline" id="loadHint" hidden>The crust sinks under the weight of the sediment: about 0.4 m for every metre deposited. Response time sets how quickly it gets there: short means the crust keeps up with deposition, long means it lags behind (sinking continues after deposition stops). That makes extra room (accommodation) where the sediment piles up. Local isostasy sinks each spot under its own load. Flexure spreads the sinking over a wider area, and a stiffer (thicker) plate spreads it further, with a slight bulge up beyond the load.</p>
+        </fieldset>
         <fieldset><legend>Sediment</legend><div id="g-sed"></div></fieldset>
         <fieldset><legend>Waves</legend><div id="g-wave"></div></fieldset>
         <fieldset><legend>Run</legend><div id="g-run"></div><p class="warnline" id="durWarn" role="status" hidden></p></fieldset>
@@ -278,7 +293,7 @@ dialog p{margin:0 0 10px}
         <details>
           <summary>How the model works</summary>
           <p>The model is a 2D dip section: sediment enters at the landward (left) edge and is redistributed by diffusion that is fast on the coastal plain and at the shoreface, then decays with water depth offshore, which builds prograding clinoforms. Random flood pulses bring more, and sandier, sediment for a while. Together, eustasy and subsidence give relative sea level at the shoreline. Eustasy is either the sum of the sine cycles you set, or a real reconstruction of global sea level over the last 3.6 million years (Berends et al., 2021).</p>
-          <p>Eustasy is the sum of a long-term trend and up to three sine cycles (short, medium and long), loosely like 3rd-, 2nd- and 1st-order cycles but compressed in time for teaching. The short cycle's shape can be changed: <em>Boxiness</em> flattens its highs and lows into stillstands, and <em>Time spent rising</em> makes the rise faster or slower than the fall. The shape decides how long each systems tract lasts: a smooth sine falls for half of every cycle, so the FSST gets about half the time, while a boxy curve with a quick fall gives the HST and LST more time and the FSST less. The basin is 300 km long and the section view zooms to where the sediment is (tick <em>Show whole basin</em> to see all of it). The far edge is open: the thin mud film that creeps along the deep basin floor passes out of the model instead of piling against a wall, and the status line reports how much left. The initial shoreline sets where sea level meets the sloping basement at the start of the run. Subsidence is zero landward of the hinge and increases linearly seaward of it; the slider sets the rate at 150 km, and the rate keeps increasing beyond that.</p>
+          <p>Eustasy is the sum of a long-term trend and up to three sine cycles (short, medium and long), loosely like 3rd-, 2nd- and 1st-order cycles but compressed in time for teaching. The short cycle's shape can be changed: <em>Boxiness</em> flattens its highs and lows into stillstands, and <em>Time spent rising</em> makes the rise faster or slower than the fall. The shape decides how long each systems tract lasts: a smooth sine falls for half of every cycle, so the FSST gets about half the time, while a boxy curve with a quick fall gives the HST and LST more time and the FSST less. The basin is 300 km long and the section view zooms to where the sediment is (tick <em>Show whole basin</em> to see all of it). The far edge is open: the thin mud film that creeps along the deep basin floor passes out of the model instead of piling against a wall, and the status line reports how much left. The initial shoreline sets where sea level meets the sloping basement at the start of the run. Subsidence is zero landward of the hinge and increases linearly seaward of it; the slider sets the rate at 150 km, and the rate keeps increasing beyond that. With <em>Sediment loading</em> on, the crust also sinks under the weight of the sediment: about 0.4 m for every metre deposited (sediment about 2,000 kg/m³ pushing aside mantle at 3,300 kg/m³ under water), reached over about 10 kyr. Local (Airy) isostasy sinks each spot under its own load; flexure treats the crust as an elastic plate that spreads the sinking over tens of kilometres and bulges up slightly beyond the load. Either way the wedge makes room for itself, so sediment piles up thicker and the shoreline builds out less far. Pseudo-well depths are still measured from the top of the basement, which now sits deeper under the thickest sediment.</p>
           <p>While relative sea level falls, rivers erode the coastal plain more efficiently, standing in for flow confined to incised valleys. The <em>Fall-stage river erosion</em> control sets how much stronger (1× turns it off). Stronger erosion truncates more of the older topsets beneath the sequence boundary and delivers more sediment to the falling-stage shoreline.</p>
           <p>Waves rework the shoreface. Between the shoreline and the depth set by <em>Wave base</em>, marine transport pushes the bed toward an equilibrium shoreface profile that deepens seaward at the <em>Shoreface gradient</em>, instead of toward a flat bed. When rising sea level drowns the gentle coastal plain, it is too shallow for that profile and waves cut it down, carrying fines offshore faster than sand. That erosion sweeps landward with the shoreline and forms the wave ravinement surface (WRS), drawn for each transgression where waves removed at least 0.3 m. At a stillstand the shoreface sits at equilibrium and waves erode little. Set Wave base to 0 to turn this off.</p>
           <p>Systems tracts follow the four-tract scheme, from relative sea level and shoreline movement: falling RSL is the FSST; rising RSL with a landward-moving shoreline is the TST; rising RSL with a seaward-moving shoreline is the LST after a fall or the HST after a transgression. Surfaces are placed at the transitions: BSFR at the onset of fall, SB at its end, TS at maximum regression and MFS at maximum transgression. An LST forms only if supply outpaces the early rise. If it cannot, the shoreline retreats as soon as sea level turns, there is no LST, and the TS sits directly on the SB. That is a valid outcome, not an error.</p>
@@ -331,6 +346,7 @@ const CTL = [
   {g:'g-wave',id:'wbase',label:'Wave base (ravinement depth)',key:'ravinementDepth',min:0,max:20,step:1,unit:'m',to:v=>v,from:v=>v},
   {g:'g-wave',id:'sfgrad',label:'Shoreface gradient',key:'shorefaceGradient',min:0.001,max:0.01,step:0.0005,unit:'m/m',to:v=>v,from:v=>v},
   {g:'g-run',id:'dur',label:'Duration',key:'duration',min:50,max:2000,step:10,unit:'ka',to:v=>v*1000,from:v=>v/1000},
+  {g:'g-load',id:'loadtau',label:'Response time',key:'loadResponseTime',min:1,max:50,step:1,unit:'kyr',to:v=>v*1000,from:v=>v/1000},
   {g:'g-adv',id:'kf',label:'Fluvial diffusivity',key:'kFluvial',min:10000,max:300000,step:5000,unit:'m²/yr',to:v=>v,from:v=>v},
   {g:'g-adv',id:'km',label:'Marine diffusivity',key:'kMarine',min:10000,max:200000,step:5000,unit:'m²/yr',to:v=>v,from:v=>v},
   {g:'g-adv',id:'wave',label:'Wave-base depth',key:'waveBaseDepth',min:2,max:30,step:1,unit:'m',to:v=>v,from:v=>v},
@@ -357,6 +373,9 @@ function syncDetails(){[['amp2','d-sea2'],['amp3','d-sea3']].forEach(([a,d])=>{i
 function applyUI(vals){CTL.forEach(c=>setCtl(c.id,vals[c.id]));syncDetails();updateDurWarn();}
 function params(){const p={};CTL.forEach(c=>{p[c.key]=c.to(parseFloat(c.input.value));});
   if(useRecord())p.seaLevelCurve=recordCurve(p);
+  const lm=$('loadMode').value;
+  p.sedimentLoading=lm!=='off';
+  p.elasticThickness=lm==='flex'?parseFloat($('c-te').value):0;
   return p;}
 /* ---------- real sea-level record (Berends et al. 2021) ---------- */
 const useRecord=()=>$('slSource').value==='record'&&!!window.SeaLevelRecord;
@@ -410,6 +429,13 @@ function drawRecChart(){
   });
 }
 function setSource(v){$('slSource').value=v;syncRecordUI();}
+/* ---------- sediment loading controls ---------- */
+function syncLoadUI(){
+  const m=$('loadMode').value;
+  $('g-flex').hidden=m!=='flex';$('loadHint').hidden=m==='off';$('g-load').hidden=m==='off';
+  $('o-te').textContent=$('c-te').value+' km';
+}
+function setLoading(mode,te){$('loadMode').value=mode;if(te!=null)$('c-te').value=te;syncLoadUI();}
 const PRESETS = {
   'default':{},
   'forced':{amp:20,period:160,dur:240,supply:15},
@@ -418,9 +444,13 @@ const PRESETS = {
   'normal':{amp:3,period:200,trend:0.1,supply:30,subs:0.05},
   'ref':{dur:600,amp:15,period:120,amp2:8,period2:400,phase2:180,amp3:25,period3:1200,phase3:0,supply:20,subs:0.3},
   'tilt':{amp:0,trend:0,subs:0.3,hinge:40},
-  'hst':{amp:4,boxy:2,rise:80,subs:0.5,supply:40}
+  'hst':{amp:4,boxy:2,rise:80,subs:0.5,supply:40},
+  'loading':{},
+  'loadAiry':{}
 };
-function applyPreset(name){setSource('sine');applyUI(Object.assign(defaultsUI(),PRESETS[name]||{}));}
+/* presets that switch sediment loading on: [mode, elastic thickness km] */
+const PRESET_LOAD={'loading':['flex',20],'loadAiry':['airy',20]};
+function applyPreset(name){setSource('sine');const pl=PRESET_LOAD[name]||['off',20];setLoading(pl[0],pl[1]);applyUI(Object.assign(defaultsUI(),PRESETS[name]||{}));}
 
 /* ---------- state ---------- */
 const S = {r:null,wells:[85,118],hover:null,ms:0,secGeo:null,rafOver:0,zoom:null};
@@ -1529,6 +1559,9 @@ CTL.forEach(c=>c.input.addEventListener('input',()=>{
   c.out.textContent=fmtVal(c,c.input.value);$('preset').value='custom';setDirty(true);
   if(c.id==='dur'){updateDurWarn();syncRecordUI();}
 }));
+$('loadMode').addEventListener('change',()=>{syncLoadUI();$('preset').value='custom';setDirty(true);});
+$('c-te').addEventListener('input',()=>{syncLoadUI();$('preset').value='custom';setDirty(true);});
+syncLoadUI();
 $('slSource').addEventListener('change',()=>{syncRecordUI();$('preset').value='custom';setDirty(true);});
 $('c-recEnd').addEventListener('input',()=>{syncRecordUI();$('preset').value='custom';setDirty(true);});
 $('recChart').addEventListener('click',e=>{   // click the overview: end the window at that age
