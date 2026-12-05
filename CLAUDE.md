@@ -23,6 +23,7 @@ This is a browser-based teaching model for GY 306 W Sedimentology & Stratigraphy
 | `tests/ratescale.test.js` | Node tests for the rate calculation and colour scale (13 tests) |
 | `tests/gifwriter.test.js` | Node tests for the GIF encoder, including an LZW round trip (8 tests) |
 | `tests/sealevel.test.js` | Node tests for the sea-level record and a record-forced run (5 tests) |
+| `tests/loading.test.js` | Node tests for sediment-loading subsidence: off changes nothing, Airy total, flexure spreading and bulge, mass balance (8 tests) |
 | `tests/shapes.test.js` | Node tests for the short-cycle shape (boxiness, time spent rising) and the "Highstand-dominated" preset (6 tests) |
 | `tests/ui_smoke.py` | Playwright browser smoke test (15 checks) |
 | `tools/presets/` | Parameter-search scripts used to tune the presets |
@@ -35,7 +36,7 @@ This is a browser-based teaching model for GY 306 W Sedimentology & Stratigraphy
 - Depth-dependent nonlinear diffusion with explicit time steps (CFL limited).
 - Sand, silt and clay are moved separately using the bed-surface composition (active layer 0.3 m). Eroded grains keep their size.
 - Fall-stage river incision boosts fluvial diffusivity while relative sea level falls. Wave ravinement adds an equilibrium shoreface slope in the shoreface zone.
-- Eustasy is a start level plus a trend plus three sine cycles. The short cycle can be reshaped: `seaLevelBoxiness` (0 = sine, higher = flat stillstands joined by quick switches) and `seaLevelRiseFraction` (share of each cycle spent rising, 0.5 = symmetric). The defaults give exactly the plain sine. Subsidence is a tilt seaward of a hinge, with the rate given at 150 km.
+- Eustasy is a start level plus a trend plus three sine cycles. The short cycle can be reshaped: `seaLevelBoxiness` (0 = sine, higher = flat stillstands joined by quick switches) and `seaLevelRiseFraction` (share of each cycle spent rising, 0.5 = symmetric). The defaults give exactly the plain sine. Subsidence is a tilt seaward of a hinge, with the rate given at 150 km. Optional sediment loading (`sedimentLoading`, off by default) adds isostatic sinking under the sediment pile: local Airy (`elasticThickness` 0) or elastic-plate flexure (5–50 km), with a response time (`loadResponseTime`, 10 kyr). The result carries `loadDeflection` and `loadDeflectionByLayer` (null when off).
 - The far edge is open. Mass balance is tracked per fraction.
 - Systems tracts (FSST, LST, TST, HST) and surfaces (BSFR, SB, TS, MFS, WRS) are classified automatically. This uses relative sea level at the shoreline and the shoreline trajectory.
 
