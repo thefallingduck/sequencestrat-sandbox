@@ -162,7 +162,8 @@ dialog p{margin:0 0 10px}
             <option value="normal">Normal regression (high supply)</option>
             <option value="tilt">Tectonic tilt only (no eustasy)</option>
             <option value="hst">Highstand-dominated (boxy curve, quick fall)</option>
-            <option value="loading">Sediment loading (Default + flexure; compare with Default)</option>
+            <option value="loadAiry">Sediment loading: local (Airy) isostasy (Default + loading)</option>
+            <option value="loading">Sediment loading: flexure, 20 km plate (Default + loading)</option>
           </select>
         </div>
         <div class="runbar">
@@ -202,9 +203,10 @@ dialog p{margin:0 0 10px}
               <option value="flex">On: flexure of an elastic plate</option>
             </select>
           </div>
+          <div id="g-load" hidden></div>
           <div id="g-flex" hidden><div class="ctl"><label for="c-te">Plate stiffness (elastic thickness)</label><output for="c-te" id="o-te"></output>
             <input type="range" id="c-te" min="5" max="50" step="1" value="20"></div></div>
-          <p class="hintline" id="loadHint" hidden>The crust sinks under the weight of the sediment: about 0.4 m for every metre deposited, reached over about 10 kyr. That makes extra room (accommodation) where the sediment piles up. Local isostasy sinks each spot under its own load. Flexure spreads the sinking over a wider area, and a stiffer (thicker) plate spreads it further, with a slight bulge up beyond the load.</p>
+          <p class="hintline" id="loadHint" hidden>The crust sinks under the weight of the sediment: about 0.4 m for every metre deposited. Response time sets how quickly it gets there: short means the crust keeps up with deposition, long means it lags behind (sinking continues after deposition stops). That makes extra room (accommodation) where the sediment piles up. Local isostasy sinks each spot under its own load. Flexure spreads the sinking over a wider area, and a stiffer (thicker) plate spreads it further, with a slight bulge up beyond the load.</p>
         </fieldset>
         <fieldset><legend>Sediment</legend><div id="g-sed"></div></fieldset>
         <fieldset><legend>Waves</legend><div id="g-wave"></div></fieldset>
@@ -344,7 +346,7 @@ const CTL = [
   {g:'g-wave',id:'wbase',label:'Wave base (ravinement depth)',key:'ravinementDepth',min:0,max:20,step:1,unit:'m',to:v=>v,from:v=>v},
   {g:'g-wave',id:'sfgrad',label:'Shoreface gradient',key:'shorefaceGradient',min:0.001,max:0.01,step:0.0005,unit:'m/m',to:v=>v,from:v=>v},
   {g:'g-run',id:'dur',label:'Duration',key:'duration',min:50,max:2000,step:10,unit:'ka',to:v=>v*1000,from:v=>v/1000},
-  {g:'g-adv',id:'loadtau',label:'Loading response time',key:'loadResponseTime',min:1,max:50,step:1,unit:'kyr',to:v=>v*1000,from:v=>v/1000},
+  {g:'g-load',id:'loadtau',label:'Response time',key:'loadResponseTime',min:1,max:50,step:1,unit:'kyr',to:v=>v*1000,from:v=>v/1000},
   {g:'g-adv',id:'kf',label:'Fluvial diffusivity',key:'kFluvial',min:10000,max:300000,step:5000,unit:'m²/yr',to:v=>v,from:v=>v},
   {g:'g-adv',id:'km',label:'Marine diffusivity',key:'kMarine',min:10000,max:200000,step:5000,unit:'m²/yr',to:v=>v,from:v=>v},
   {g:'g-adv',id:'wave',label:'Wave-base depth',key:'waveBaseDepth',min:2,max:30,step:1,unit:'m',to:v=>v,from:v=>v},
@@ -430,7 +432,7 @@ function setSource(v){$('slSource').value=v;syncRecordUI();}
 /* ---------- sediment loading controls ---------- */
 function syncLoadUI(){
   const m=$('loadMode').value;
-  $('g-flex').hidden=m!=='flex';$('loadHint').hidden=m==='off';
+  $('g-flex').hidden=m!=='flex';$('loadHint').hidden=m==='off';$('g-load').hidden=m==='off';
   $('o-te').textContent=$('c-te').value+' km';
 }
 function setLoading(mode,te){$('loadMode').value=mode;if(te!=null)$('c-te').value=te;syncLoadUI();}
@@ -443,10 +445,11 @@ const PRESETS = {
   'ref':{dur:600,amp:15,period:120,amp2:8,period2:400,phase2:180,amp3:25,period3:1200,phase3:0,supply:20,subs:0.3},
   'tilt':{amp:0,trend:0,subs:0.3,hinge:40},
   'hst':{amp:4,boxy:2,rise:80,subs:0.5,supply:40},
-  'loading':{}
+  'loading':{},
+  'loadAiry':{}
 };
 /* presets that switch sediment loading on: [mode, elastic thickness km] */
-const PRESET_LOAD={'loading':['flex',20]};
+const PRESET_LOAD={'loading':['flex',20],'loadAiry':['airy',20]};
 function applyPreset(name){setSource('sine');const pl=PRESET_LOAD[name]||['off',20];setLoading(pl[0],pl[1]);applyUI(Object.assign(defaultsUI(),PRESETS[name]||{}));}
 
 /* ---------- state ---------- */
