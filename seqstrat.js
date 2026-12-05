@@ -34,6 +34,13 @@
     seaLevelAmplitude: 10,   // m
     seaLevelPeriod: 120000,  // yr
     seaLevelPhase: 0,        // radians
+    // shape of the short cycle (defaults give the plain sine):
+    //   seaLevelBoxiness k: 0 = sine; larger = flat highstands and lowstands joined by quick
+    //     rises and falls, A*tanh(k*s)/tanh(k) with s the (warped) sine
+    //   seaLevelRiseFraction r: share of each cycle spent rising (trough to peak); 0.5 = symmetric,
+    //     0.2 = quick rise and slow fall (glacio-eustatic sawtooth), 0.8 = slow rise and quick fall
+    seaLevelBoxiness: 0,
+    seaLevelRiseFraction: 0.5,
     seaLevelAmplitude2: 0,   // m
     seaLevelPeriod2: 400000, // yr
     seaLevelPhase2: 0,       // radians
@@ -175,9 +182,38 @@
     }
     const cyc = (A, P, ph) => (A && P > 0) ? A * psin(2 * Math.PI * t / P + (ph || 0)) : 0;
     return p.seaLevelStart + p.seaLevelTrend * t / 1000 +
-      cyc(p.seaLevelAmplitude, p.seaLevelPeriod, p.seaLevelPhase) +
+      shapedCycle(p, t) +
       cyc(p.seaLevelAmplitude2, p.seaLevelPeriod2, p.seaLevelPhase2) +
       cyc(p.seaLevelAmplitude3, p.seaLevelPeriod3, p.seaLevelPhase3);
+  }
+
+  /* the short cycle, with optional shape. With seaLevelBoxiness 0 and seaLevelRiseFraction 0.5
+     (the defaults) this is exactly the plain sine used before shapes existed. */
+  function shapedCycle(p, t) {
+    const A = p.seaLevelAmplitude, P = p.seaLevelPeriod;
+    if (!A || !(P > 0)) return 0;
+    const k = p.seaLevelBoxiness || 0, rf = p.seaLevelRiseFraction == null ? 0.5 : p.seaLevelRiseFraction;
+    const th = 2 * Math.PI * t / P + (p.seaLevelPhase || 0);
+    if (k <= 0 && rf === 0.5) return A * psin(th);
+    let s;
+    if (rf === 0.5) s = psin(th);
+    else {
+      // phase within the cycle measured from mid-rise (u = 0, where the plain sine starts with
+      // phase 0), wrapped to [-0.5, 0.5). The plain sine rises for u in [-0.25, 0.25]. Warp u so
+      // the rise takes the fraction r of the cycle, still centred on u = 0, so a run starts at
+      // the same level and still rising whatever r is.
+      const r = Math.min(0.95, Math.max(0.05, rf));
+      let u = th / (2 * Math.PI);
+      u -= Math.floor(u + 0.5);
+      let w;
+      if (u >= -r / 2 && u <= r / 2) w = 0.5 * u / r;                   // rising: [-r/2, r/2] -> [-1/4, 1/4]
+      else { let d = u - r / 2; if (d < 0) d += 1;                      // falling: d in [0, 1-r)
+        w = 0.25 + 0.5 * d / (1 - r); }                                 // -> [1/4, 3/4]
+      s = psin(2 * Math.PI * w);
+    }
+    if (k > 0) { const e = pexp(-2 * k * Math.abs(s)), e1 = pexp(-2 * k);   // tanh from pexp: portable
+      s = Math.sign(s) * ((1 - e) / (1 + e)) / ((1 - e1) / (1 + e1)); }
+    return A * s;
   }
 
   function subsidenceRate(p, x) { // m/yr, positive = down
